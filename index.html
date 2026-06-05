@@ -1717,15 +1717,35 @@ function tickTimer() {
   const pct = ((phaseTotal - remaining) / phaseTotal) * 100;
   document.getElementById('timer-progress-fill').style.width = pct + '%';
   if (activePhase === 3) updateCardioStatus();
+
   if (remaining === 0) {
+    // BUG FIX: interval 즉시 정지 (이후 조건 재진입 완전 차단)
+    clearInterval(timerInterval);
+    timerInterval = null;
+    timerRunning = false;
+
     playSound(950, 'sine', 0.5);
+
     if (activePhase < 3) {
-      loadPhase(activePhase + 1);
-      timerRunning = false;
-      startTimer();
+      const nextPhase = activePhase + 1;
+      loadPhase(nextPhase); // 화면에 다음 페이즈 시간 표시
+      // BUG FIX: 화면 값 대신 PHASES 설정값으로 직접 phaseEndTime 계산
+      phaseEndTime = Date.now() + PHASES[nextPhase].time * 1000;
+      phaseTotal = PHASES[nextPhase].time;
+      // 버튼 상태 초기화 후 타이머 재시작
+      const btn = document.getElementById('btn-timer-play');
+      btn.innerHTML = '<span style="font-size:18px">⏸</span>';
+      btn.classList.add('paused');
+      document.getElementById('countdown-display').classList.add('running');
+      timerRunning = true;
+      timerInterval = setInterval(tickTimer, 500);
     } else {
-      pauseTimer();
-      showToast('🎉 오늘 50분 운동 완료! 완료 버튼을 눌러 기록해 주세요.', 'success', 5000);
+      // 마지막 페이즈(유산소) 완료 — 버튼 정상화
+      const btn = document.getElementById('btn-timer-play');
+      btn.innerHTML = '<span style="font-size:20px;margin-left:3px">▶</span>';
+      btn.classList.remove('paused');
+      document.getElementById('countdown-display').classList.remove('running');
+      showToast('🎉 오늘 운동 완료! 완료 버튼을 눌러 기록해 주세요.', 'success', 5000);
     }
   }
 }
