@@ -814,6 +814,36 @@ html, body {
 }
 .sheet-cell.header { background: var(--teal); color: white; font-weight: 800; border-color: var(--teal); }
 
+
+/* ── 7칸 자유 출석 그리드 ── */
+.week-grid-7 { grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.week-grid-7 .day-btn { height: 64px; padding: 8px 2px; }
+.week-grid-7 .day-label { font-size: 9px; }
+.week-grid-7 .day-icon { width: 26px; height: 26px; font-size: 13px; }
+.day-btn.today-cell { border-color: var(--teal); box-shadow: 0 0 0 2px rgba(13,148,136,0.15); }
+.day-btn.future-cell { opacity: 0.4; cursor: default; }
+.week-grid-legend {
+  display: flex; justify-content: center; gap: 14px;
+  margin-top: 10px; font-size: 10px; color: var(--slate-400); font-weight: 600;
+}
+
+/* ── 운동 완료 모드 선택 모달 ── */
+.mode-select-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
+.mode-select-btn {
+  display: flex; align-items: center; gap: 14px;
+  background: var(--slate-50); border: 1.5px solid var(--slate-200);
+  border-radius: var(--radius); padding: 14px 16px;
+  cursor: pointer; transition: all 0.2s; text-align: left;
+  font-family: 'Outfit', 'Noto Sans KR', sans-serif;
+}
+.mode-select-btn:active { transform: scale(0.97); }
+.mode-select-btn.gym:hover    { border-color: var(--teal); background: rgba(13,148,136,0.05); }
+.mode-select-btn.home:hover   { border-color: var(--amber); background: rgba(245,158,11,0.05); }
+.mode-select-btn.cardio:hover { border-color: #0ea5e9; background: rgba(14,165,233,0.05); }
+.mode-select-icon { font-size: 26px; flex-shrink: 0; }
+.mode-select-title { font-size: 13px; font-weight: 800; color: var(--slate-800); }
+.mode-select-sub { font-size: 11px; color: var(--slate-400); font-weight: 500; margin-top: 2px; }
+
 </style>
 <script>
 // 인라인 PWA manifest (홈 화면 추가 시 앱 이름 표시)
@@ -847,11 +877,44 @@ document.addEventListener('DOMContentLoaded', () => document.head.appendChild(li
   <div class="modal-sheet">
     <div class="modal-handle"></div>
     <div class="modal-title">⚠️ 데이터 초기화</div>
-    <div class="modal-text">모든 체중 기록, 운동 기록, 연속 달성일이 삭제됩니다. 초기화하시겠습니까?</div>
+    <div class="modal-text">모든 체중 기록과 운동 기록이 삭제됩니다. 초기화하시겠습니까?</div>
     <div class="modal-btns">
       <button class="btn-modal-cancel" onclick="closeModal('reset-modal')">취소</button>
       <button class="btn-modal-confirm" onclick="confirmReset()">초기화</button>
     </div>
+  </div>
+</div>
+
+<!-- 운동 완료 모드 선택 모달 -->
+<div class="modal-overlay" id="complete-mode-modal">
+  <div class="modal-sheet">
+    <div class="modal-handle"></div>
+    <div class="modal-title">오늘 운동, 어떻게 하셨나요?</div>
+    <div class="modal-text">기록 방식을 선택하면 출석 캘린더에 다르게 표시돼요.</div>
+    <div class="mode-select-list">
+      <button class="mode-select-btn gym" onclick="selectCompleteMode('gym')">
+        <span class="mode-select-icon">✅</span>
+        <div class="mode-select-text">
+          <div class="mode-select-title">헬스장 정식 운동</div>
+          <div class="mode-select-sub">근력 + 유산소 전체 루틴 완료</div>
+        </div>
+      </button>
+      <button class="mode-select-btn home" onclick="selectCompleteMode('home')">
+        <span class="mode-select-icon">🏠</span>
+        <div class="mode-select-text">
+          <div class="mode-select-title">홈트로 대체</div>
+          <div class="mode-select-sub">헬스장 못 간 날, 집에서 운동 완료</div>
+        </div>
+      </button>
+      <button class="mode-select-btn cardio" onclick="selectCompleteMode('cardio')">
+        <span class="mode-select-icon">🚶</span>
+        <div class="mode-select-text">
+          <div class="mode-select-title">유산소만 진행</div>
+          <div class="mode-select-sub">근력 없이 걷기·러닝만 완료</div>
+        </div>
+      </button>
+    </div>
+    <button class="btn-modal-cancel" style="width:100%;margin-top:8px" onclick="closeModal('complete-mode-modal')">취소</button>
   </div>
 </div>
 
@@ -924,8 +987,8 @@ document.addEventListener('DOMContentLoaded', () => document.head.appendChild(li
             </div>
           </div>
           <div class="progress-labels">
-            <span id="start-weight-label">시작: 51.0 kg</span>
-            <span class="current" id="current-weight-label">현재: 51.0 kg</span>
+            <span id="start-weight-label">시작: 51.8 kg</span>
+            <span class="current" id="current-weight-label">현재: 51.8 kg</span>
             <span class="remain">남은: <strong id="remaining-weight">4.0</strong>kg</span>
           </div>
           <div class="progress-track">
@@ -963,27 +1026,21 @@ document.addEventListener('DOMContentLoaded', () => document.head.appendChild(li
       <!-- 주간 운동 기록 -->
       <div class="card">
         <div class="card-header">
-          <span style="font-size:12px;font-weight:800;color:var(--slate-700)">이번 주 운동 기록 <span style="font-weight:600;color:var(--slate-400)">(주 4회)</span></span>
+          <span style="font-size:12px;font-weight:800;color:var(--slate-700)">이번 주 운동 기록 <span style="font-weight:600;color:var(--slate-400)">(주 3~4회 자유)</span></span>
           <button onclick="resetWeek()" style="font-size:11px;color:var(--slate-400);font-weight:700;background:none;border:none;cursor:pointer">주간 초기화</button>
         </div>
         <div class="card-body">
-          <div class="week-grid">
-            <button class="day-btn" id="day-box-0" onclick="toggleDayComplete(0)">
-              <span class="day-label">월요일</span>
-              <div class="day-icon" id="day-icon-0">A</div>
-            </button>
-            <button class="day-btn" id="day-box-1" onclick="toggleDayComplete(1)">
-              <span class="day-label">화요일</span>
-              <div class="day-icon" id="day-icon-1">B</div>
-            </button>
-            <button class="day-btn" id="day-box-2" onclick="toggleDayComplete(2)">
-              <span class="day-label">목요일</span>
-              <div class="day-icon" id="day-icon-2">A</div>
-            </button>
-            <button class="day-btn" id="day-box-3" onclick="toggleDayComplete(3)">
-              <span class="day-label">금요일</span>
-              <div class="day-icon" id="day-icon-3">B</div>
-            </button>
+          <div class="week-grid week-grid-7">
+            <button class="day-btn" id="day-box-0"><span class="day-label">일</span><div class="day-icon" id="day-icon-0"></div></button>
+            <button class="day-btn" id="day-box-1"><span class="day-label">월</span><div class="day-icon" id="day-icon-1"></div></button>
+            <button class="day-btn" id="day-box-2"><span class="day-label">화</span><div class="day-icon" id="day-icon-2"></div></button>
+            <button class="day-btn" id="day-box-3"><span class="day-label">수</span><div class="day-icon" id="day-icon-3"></div></button>
+            <button class="day-btn" id="day-box-4"><span class="day-label">목</span><div class="day-icon" id="day-icon-4"></div></button>
+            <button class="day-btn" id="day-box-5"><span class="day-label">금</span><div class="day-icon" id="day-icon-5"></div></button>
+            <button class="day-btn" id="day-box-6"><span class="day-label">토</span><div class="day-icon" id="day-icon-6"></div></button>
+          </div>
+          <div class="week-grid-legend">
+            <span>✓ 헬스장</span><span>🏠 홈트 대체</span><span>🚶 유산소만</span>
           </div>
         </div>
       </div>
@@ -1083,7 +1140,7 @@ document.addEventListener('DOMContentLoaded', () => document.head.appendChild(li
       </div>
 
       <!-- 완료 버튼 -->
-      <button class="btn-complete" onclick="completeActiveWorkout()">
+      <button class="btn-complete" onclick="openCompleteModeSheet()">
         ✅ 오늘 운동 완료 기록하기
       </button>
     </div>
@@ -1378,16 +1435,16 @@ document.addEventListener('DOMContentLoaded', () => document.head.appendChild(li
 // GLOBAL STATE
 // ══════════════════════════════════════════════
 let appState = {
-  currentWeight: 51.0,
-  startWeight: 51.0,
+  currentWeight: 51.8,
+  startWeight: 51.8,
   targetWeight: 47.0,
-  streak: 0,
   totalWorkouts: 0,
-  completedDays: [false, false, false, false],
   weekStartDate: null,
   lastWorkoutDate: null,
   weightHistory: [],
-  workoutLog: {},   // { "2025-06-01": "A", "2025-06-03": "B", ... }
+  // workoutLog: { "2025-06-01": { routine:"A", mode:"gym" }, ... }
+  // mode: gym(헬스장 정식) | home(홈트 대체) | cardio(유산소만)
+  workoutLog: {},
   selectedRoutine: 'A',
   completedSets: {
     legPress:       [false,false,false,false],
@@ -1460,23 +1517,31 @@ function getWeekStart() {
 
 function checkWeekReset() {
   const currentWeekStart = getWeekStart();
-  if (appState.weekStartDate && appState.weekStartDate !== currentWeekStart) {
-    // 새 주가 됐을 때만 요일 체크 초기화 (체중 기록 등은 유지)
-    appState.completedDays = [false, false, false, false];
-    appState.weekStartDate = currentWeekStart;
-    // saveToStorage는 renderAll 이후 명시적으로 호출하지 않음
-    // (onload 흐름에서 데이터를 덮어쓰는 것을 방지)
-  } else if (!appState.weekStartDate) {
-    appState.weekStartDate = currentWeekStart;
+  appState.weekStartDate = currentWeekStart; // 날짜 기반 workoutLog라 별도 초기화 불필요
+}
+
+// 이번 주(일~토) 7일 날짜 배열 반환
+function getThisWeekDates() {
+  const today = new Date();
+  const dow = today.getDay(); // 0=일
+  const sunday = new Date(today);
+  sunday.setDate(today.getDate() - dow);
+  const dates = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(sunday);
+    d.setDate(sunday.getDate() + i);
+    dates.push(d.toISOString().split('T')[0]);
   }
+  return dates;
 }
 
 function resetWeek() {
-  appState.completedDays = [false, false, false, false];
+  const dates = getThisWeekDates();
+  dates.forEach(d => { delete appState.workoutLog[d]; });
   appState.weekStartDate = getWeekStart();
   saveToStorage();
   renderDashboard();
-  showToast('이번 주 기록이 초기화되었습니다.', 'info');
+  showToast('이번 주 출석 기록이 초기화되었습니다.', 'info');
 }
 
 // ══════════════════════════════════════════════
@@ -1516,7 +1581,6 @@ function loadFromStorage() {
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed.currentWeight === 'number') {
           loaded = parsed;
-          // sessionStorage에서 복구 시 localStorage에도 다시 저장
           localStorage.setItem('yjfit_v2', raw);
         }
       }
@@ -1524,17 +1588,45 @@ function loadFromStorage() {
   }
 
   if (loaded) {
-    // 저장된 데이터를 기본값과 병합 (새 필드 누락 방지)
+    // ── 구버전 데이터 마이그레이션 ──
+    // 1) streak, completedDays는 더 이상 사용하지 않는 필드 → 제거
+    delete loaded.streak;
+    delete loaded.completedDays;
+
+    // 2) 시작 체중이 구버전 기본값(51.0)이고 사용자가 실제로 바꾼 적이 없다면 51.8로 보정
+    //    (체중 기록이 1개 이하 = 아직 한 번도 직접 기록 안 한 상태로 판단)
+    const hist = loaded.weightHistory || [];
+    if ((loaded.startWeight === 51.0 || loaded.startWeight === undefined) && hist.length <= 1) {
+      loaded.startWeight = 51.8;
+      loaded.currentWeight = 51.8;
+      if (hist.length === 1 && hist[0].weight === 51.0) {
+        hist[0].weight = 51.8;
+      } else if (hist.length === 0) {
+        const today = new Date().toISOString().split('T')[0];
+        hist.push({ date: today, weight: 51.8 });
+      }
+      loaded.weightHistory = hist;
+    }
+
+    // 3) workoutLog의 옛 형식("A" 같은 문자열) → 새 형식({routine, mode}) 변환
+    if (loaded.workoutLog) {
+      Object.keys(loaded.workoutLog).forEach(date => {
+        const v = loaded.workoutLog[date];
+        if (typeof v === 'string') {
+          loaded.workoutLog[date] = { routine: v, mode: 'gym' };
+        }
+      });
+    }
+
     appState = { ...appState, ...loaded };
     return;
   }
 
   // 3순위: 완전 신규 (기록 없음)
-  const today = new Date().toISOString().split('T')[0];
   appState.weightHistory = [];
   appState.weekStartDate = getWeekStart();
-  appState.startWeight = 51.0;
-  appState.currentWeight = 51.0;
+  appState.startWeight = 51.8;
+  appState.currentWeight = 51.8;
 }
 
 function generateBackupCode() {
@@ -1578,11 +1670,11 @@ function doReset() {
   try { localStorage.removeItem('yjfit_v2'); } catch(e) {}
   // hash 초기화 불필요 (localStorage만 사용)
   appState = {
-    currentWeight: 51.0, startWeight: 51.0, targetWeight: 47.0,
-    streak: 0, totalWorkouts: 0,
-    completedDays: [false,false,false,false],
+    currentWeight: 51.8, startWeight: 51.8, targetWeight: 47.0,
+    totalWorkouts: 0,
     weekStartDate: getWeekStart(), lastWorkoutDate: null,
-    weightHistory: [{ date: new Date().toISOString().split('T')[0], weight: 51.0 }],
+    weightHistory: [{ date: new Date().toISOString().split('T')[0], weight: 51.8 }],
+    workoutLog: {},
     selectedRoutine: 'A',
     completedSets: { legPress:[false,false,false,false], innerThigh:[false,false,false,false], letPullDown:[false,false,false,false], reverseFly:[false,false,false,false], shoulderPress:[false,false,false,false] }
   };
@@ -1602,7 +1694,7 @@ function updateWeight() {
   }
   const val = Math.round(raw * 10) / 10;
 
-  // 첫 기록 시 시작 체중 설정 (51.0 초기값이면서 히스토리 1개 이하인 경우)
+  // 첫 기록 시 시작 체중 설정 (히스토리 1개 이하인 경우)
   if (appState.weightHistory.length <= 1) {
     appState.startWeight = val;
   }
@@ -1644,27 +1736,66 @@ function updateWeightProgress() {
   document.getElementById('weight-progress-bar').style.width = pct + '%';
 }
 
-function toggleDayComplete(i) {
-  appState.completedDays[i] = !appState.completedDays[i];
-  appState.streak = appState.completedDays.filter(Boolean).length;
+// 7일 출석 그리드를 클릭하면 운동 완료 모드 선택 시트가 뜨고,
+// 거기서 선택하면 completeActiveWorkout(mode)가 호출되어 workoutLog에 기록됩니다.
+// (toggleDayComplete는 더 이상 사용하지 않음 — 자유 출석 방식으로 전환)
+
+function toggleHistoryDay(dateStr) {
+  // 지난 날짜를 캘린더/홈에서 직접 토글하고 싶을 때 사용 (수동 보정용)
+  if (appState.workoutLog[dateStr]) {
+    delete appState.workoutLog[dateStr];
+    showToast('해당 날짜 출석이 취소되었습니다.', 'info');
+  } else {
+    appState.workoutLog[dateStr] = { routine: appState.selectedRoutine || 'A', mode: 'gym' };
+    showToast('해당 날짜가 출석으로 기록되었습니다.', 'success');
+  }
   saveToStorage();
   renderDashboard();
-  document.getElementById('streak-count').textContent = appState.streak;
-  if (appState.completedDays[i]) playSound(660, 'sine', 0.15);
 }
 
 function renderDashboard() {
-  for (let i = 0; i < 4; i++) {
+  const dates = getThisWeekDates();
+  const log = appState.workoutLog || {};
+  const todayStr = new Date().toISOString().split('T')[0];
+  const dayLabels = ['일','월','화','수','목','금','토'];
+
+  let doneCount = 0;
+  dates.forEach((dateStr, i) => {
     const box = document.getElementById(`day-box-${i}`);
     const icon = document.getElementById(`day-icon-${i}`);
-    const done = appState.completedDays[i];
-    box.classList.toggle('done', done);
-    icon.innerHTML = done ? '<span style="font-size:13px;font-weight:900">✓</span>' : (i===0||i===2 ? 'A' : 'B');
-  }
+    if (!box || !icon) return;
+
+    const entry = log[dateStr];
+    const isToday = dateStr === todayStr;
+    const isFuture = dateStr > todayStr;
+    const d = new Date(dateStr + 'T00:00:00');
+
+    box.classList.toggle('done', !!entry);
+    box.classList.toggle('today-cell', isToday);
+    box.classList.toggle('future-cell', isFuture);
+
+    const labelEl = box.querySelector('.day-label');
+    if (labelEl) labelEl.textContent = `${dayLabels[i]} ${d.getDate()}`;
+
+    if (entry) {
+      doneCount++;
+      if (entry.mode === 'home')      icon.innerHTML = '🏠';
+      else if (entry.mode === 'cardio') icon.innerHTML = '🚶';
+      else icon.innerHTML = '<span style="font-size:13px;font-weight:900">✓</span>';
+    } else {
+      icon.textContent = '';
+      icon.innerHTML = isToday ? '<span style="font-size:10px;font-weight:900;color:var(--teal)">●</span>' : '';
+    }
+
+    box.onclick = () => toggleHistoryDay(dateStr);
+  });
+
+  const weekBadge = document.getElementById('streak-count');
+  if (weekBadge) weekBadge.textContent = doneCount;
+
   updateWeightProgress();
-  const day = new Date().getDay();
-  const isRestDay = (day === 0 || day === 3 || day === 6);
-  document.getElementById('rest-day-banner').style.display = isRestDay ? 'block' : 'none';
+  const restBanner = document.getElementById('rest-day-banner');
+  if (restBanner) restBanner.style.display = 'none'; // 자유 일정이라 고정 휴식일 배너 비활성화
 }
 
 // ── TIMER ──
@@ -1867,35 +1998,45 @@ function toggleSet(key, idx) {
 }
 
 // ── COMPLETE WORKOUT ──
-function completeActiveWorkout() {
+function completeActiveWorkout(mode) {
+  // mode: 'gym'(헬스장 정식) | 'home'(홈트 대체) | 'cardio'(유산소만)
+  mode = mode || 'gym';
   const today = new Date().toISOString().split('T')[0];
+
   if (appState.lastWorkoutDate === today) {
     showToast('오늘은 이미 운동 완료로 기록했어요! 내일도 파이팅 💪', 'info');
     return;
   }
+
   pauseTimer();
   appState.totalWorkouts += 1;
   appState.lastWorkoutDate = today;
   if (!appState.workoutLog) appState.workoutLog = {};
-  appState.workoutLog[today] = appState.selectedRoutine; // 날짜 → 루틴 타입 기록
-  const day = new Date().getDay();
-  if (day===1) appState.completedDays[0]=true;
-  else if (day===2) appState.completedDays[1]=true;
-  else if (day===4) appState.completedDays[2]=true;
-  else if (day===5) appState.completedDays[3]=true;
-  appState.streak = appState.completedDays.filter(Boolean).length;
+  appState.workoutLog[today] = { routine: appState.selectedRoutine, mode: mode };
+
   const setCount = { legPress:4, innerThigh:4, letPullDown:4, reverseFly:4, shoulderPress:4 };
   Object.keys(appState.completedSets).forEach(k => {
     const n = setCount[k] || 4;
     appState.completedSets[k] = Array(n).fill(false);
   });
+
   saveToStorage();
-  syncWorkoutToSheet(today, appState.selectedRoutine); // 구글 시트에 비동기 저장
-  document.getElementById('streak-count').textContent = appState.streak;
+  syncWorkoutToSheet(today, appState.selectedRoutine, mode);
   renderDashboard();
-  showToast(`💪 오늘 운동 완료! 누적 ${appState.totalWorkouts}회 달성 — 대단해요, 쩡이!`, 'success', 5000);
+
+  const modeLabel = mode === 'home' ? '홈트 대체' : mode === 'cardio' ? '유산소만' : '헬스장 정식';
+  showToast(`💪 오늘 운동 완료! (${modeLabel}) 누적 ${appState.totalWorkouts}회 — 대단해요, 쩡이!`, 'success', 5000);
   playSound(1200, 'sine', 0.3);
   switchTab('stats');
+}
+
+// 완료 버튼 클릭 시 모드 선택 모달 띄우기
+function openCompleteModeSheet() {
+  document.getElementById('complete-mode-modal').classList.add('open');
+}
+function selectCompleteMode(mode) {
+  document.getElementById('complete-mode-modal').classList.remove('open');
+  completeActiveWorkout(mode);
 }
 
 // ── GUIDE FILTER ──
@@ -2034,54 +2175,52 @@ function renderCalendar() {
   const today = new Date();
   const todayStr = today.toISOString().split('T')[0];
 
-  // Month title
   const monthNames = ['1월','2월','3월','4월','5월','6월','7월','8월','9월','10월','11월','12월'];
   document.getElementById('cal-month-title').textContent = `${calYear}년 ${monthNames[calMonth]}`;
 
-  // Stats
   const monthPrefix = `${calYear}-${String(calMonth+1).padStart(2,'0')}`;
   const monthDays = Object.keys(log).filter(d => d.startsWith(monthPrefix));
   document.getElementById('cal-stat-month-count').textContent = monthDays.length + '회';
   document.getElementById('cal-stat-total').textContent = appState.totalWorkouts + '회';
-  document.getElementById('cal-stat-streak').textContent = appState.streak + '일';
 
-  // Grid
+  const weekDates = getThisWeekDates();
+  const weekDoneCount = weekDates.filter(d => log[d]).length;
+  document.getElementById('cal-stat-streak').textContent = weekDoneCount + '일';
+
   const grid = document.getElementById('cal-grid');
   grid.innerHTML = '';
 
-  const firstDay = new Date(calYear, calMonth, 1).getDay(); // 0=Sun
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
 
-  // Empty cells before first day
   for (let i = 0; i < firstDay; i++) {
     const cell = document.createElement('div');
     cell.className = 'cal-cell empty';
     grid.appendChild(cell);
   }
 
-  // Day cells
   for (let d = 1; d <= daysInMonth; d++) {
     const dateStr = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
     const dayOfWeek = new Date(calYear, calMonth, d).getDay();
-    const workout = log[dateStr]; // 'A', 'B', or undefined
+    const entry = log[dateStr];
     const isToday = dateStr === todayStr;
 
     const cell = document.createElement('div');
     let cls = 'cal-cell';
-    if (workout === 'A') { cls += ' workout-a'; cell.dataset.badge = 'A'; }
-    else if (workout === 'B') { cls += ' workout-b'; cell.dataset.badge = 'B'; }
+    if (entry) {
+      cls += entry.routine === 'B' ? ' workout-b' : ' workout-a';
+      const modeIcon = entry.mode === 'home' ? '🏠' : entry.mode === 'cardio' ? '🚶' : entry.routine;
+      cell.dataset.badge = modeIcon;
+    }
     if (isToday) cls += ' today';
-    if (!workout && dayOfWeek === 0) cls += ' sun';
-    if (!workout && dayOfWeek === 6) cls += ' sat';
-    if (workout && dayOfWeek === 0) cls += ' sun';
-    if (workout && dayOfWeek === 6) cls += ' sat';
+    if (dayOfWeek === 0) cls += ' sun';
+    if (dayOfWeek === 6) cls += ' sat';
 
     cell.className = cls;
     cell.textContent = d;
     grid.appendChild(cell);
   }
 
-  // Recent log list (최신순, 최대 15개)
   renderRecentLog(log);
 }
 
@@ -2098,21 +2237,25 @@ function renderRecentLog(log) {
 
   const today = new Date();
   container.innerHTML = '';
-  entries.forEach(([date, type]) => {
+  entries.forEach(([date, entry]) => {
+    const routine = entry.routine || 'A';
+    const mode = entry.mode || 'gym';
     const d = new Date(date);
     const diffDays = Math.floor((today - d) / 86400000);
     const agoText = diffDays === 0 ? '오늘' : diffDays === 1 ? '어제' : `${diffDays}일 전`;
-    const typeLabel = type === 'A' ? 'A일: 하체 & 힙 루틴' : 'B일: 상체 & 등 루틴';
+    const routineLabel = routine === 'A' ? 'A일: 하체 & 힙 루틴' : 'B일: 상체 & 등 루틴';
+    const modeLabel = mode === 'home' ? ' · 🏠 홈트 대체' : mode === 'cardio' ? ' · 🚶 유산소만' : '';
     const dayNames = ['일','월','화','수','목','금','토'];
     const dayLabel = dayNames[d.getDay()];
+    const badgeIcon = mode === 'home' ? '🏠' : mode === 'cardio' ? '🚶' : routine;
 
     const item = document.createElement('div');
     item.className = 'recent-log-item';
     item.innerHTML = `
-      <div class="log-badge ${type.toLowerCase()}">${type}</div>
+      <div class="log-badge ${routine.toLowerCase()}">${badgeIcon}</div>
       <div>
         <div class="log-date">${date} (${dayLabel})</div>
-        <div class="log-type">${typeLabel}</div>
+        <div class="log-type">${routineLabel}${modeLabel}</div>
       </div>
       <div class="log-ago">${agoText}</div>`;
     container.appendChild(item);
@@ -2230,7 +2373,6 @@ async function loadFromSheets() {
       if (c.startWeight)     appState.startWeight    = c.startWeight;
       if (c.targetWeight)    appState.targetWeight   = c.targetWeight;
       if (c.totalWorkouts)   appState.totalWorkouts  = c.totalWorkouts;
-      if (c.streak)          appState.streak         = c.streak;
       if (c.lastWorkoutDate) appState.lastWorkoutDate = c.lastWorkoutDate;
     }
 
@@ -2267,7 +2409,6 @@ async function syncToSheets(fullSync = false) {
             startWeight:     appState.startWeight,
             targetWeight:    appState.targetWeight,
             totalWorkouts:   appState.totalWorkouts,
-            streak:          appState.streak,
             lastWorkoutDate: appState.lastWorkoutDate
           }
         };
@@ -2305,21 +2446,19 @@ async function syncWeightToSheet(date, weight) {
 }
 
 // ── 운동 완료 시 시트 저장 ───────────────────
-async function syncWorkoutToSheet(date, routine) {
+async function syncWorkoutToSheet(date, routine, mode) {
   if (!apiUrl) return;
   try {
     await fetch(apiUrl, {
       method: 'POST',
-      body: JSON.stringify({ action: 'saveWorkout', date, routine })
+      body: JSON.stringify({ action: 'saveWorkout', date, routine, mode: mode || 'gym' })
     });
-    // config(totalWorkouts, streak 등)도 함께 저장
     await fetch(apiUrl, {
       method: 'POST',
       body: JSON.stringify({
         action: 'saveConfig',
         config: {
           totalWorkouts:   appState.totalWorkouts,
-          streak:          appState.streak,
           lastWorkoutDate: appState.lastWorkoutDate,
           startWeight:     appState.startWeight,
           targetWeight:    appState.targetWeight
@@ -2353,9 +2492,8 @@ async function manualSync() {
 
 // ── RENDER ALL ──
 function renderAll() {
-  document.getElementById('streak-count').textContent = appState.streak;
   updateWeightProgress();
-  renderDashboard();
+  renderDashboard(); // 내부에서 이번주 출석 카운트를 streak-count 배지에 반영
   buildSetTracker(appState.selectedRoutine || 'A');
   loadPhase(1);
   generateBackupCode();
